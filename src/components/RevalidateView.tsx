@@ -171,8 +171,8 @@ export function RevalidateView({ data }: { data: RevalidatePageData }) {
             </h2>
             <p className="mt-1 mb-0 text-xs text-[var(--ink-secondary)]">
               {isZh
-                ? '开启自动探测后，触发任一刷新方式即可在下方看到 X-ESA-Cache: MISS 与新快照 ID。'
-                : 'With auto-probe enabled, triggering any invalidation method immediately probes X-ESA-Cache: MISS and the new Snapshot ID.'}
+                ? '开启自动探测后，触发任一刷新方式即可在下方看到新快照 ID 与 Age 重置。'
+                : 'With auto-probe enabled, triggering any invalidation method immediately probes the new Snapshot ID and refreshed Age.'}
             </p>
           </div>
           <div className="flex items-center gap-2.5">
