@@ -3,7 +3,7 @@ import { useLocale } from '../i18n/LocaleProvider';
 
 const PRIMARY_CACHE_HEADERS = [
   'x-esa-cache',
-  'x-esa-edge',
+  'x-site-cache-status',
   'age',
   'cache-control',
   'cdn-cache-control',
@@ -14,7 +14,7 @@ const PRIMARY_CACHE_HEADERS = [
   'server-timing',
 ] as const;
 
-const EXTRA_HEADER_PATTERN = /^(?:x-esa-|x-cache|last-modified$|expires$|pragma$)/i;
+const EXTRA_HEADER_PATTERN = /^(?:x-esa-|x-site-cache|x-swift-|ali-swift-|x-cache|last-modified$|expires$|pragma$)/i;
 
 interface HeaderRow {
   name: string;
@@ -64,11 +64,11 @@ export function IsrHeadersInspector() {
     setError(null);
     const start = performance.now();
     try {
-      const target = window.location.pathname;
+      const target = window.location.pathname + window.location.search;
       const res = await fetch(target, {
         method: 'GET',
         cache: 'no-store',
-        credentials: 'omit',
+        credentials: 'same-origin',
         headers: {
           Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         },
@@ -88,7 +88,7 @@ export function IsrHeadersInspector() {
         generationId,
         generatedAt,
         headers,
-        esaCache: res.headers.get('x-esa-cache'),
+        esaCache: [res.headers.get('x-site-cache-status'), res.headers.get('x-esa-cache')].filter(Boolean).join(' / ') || null,
         age: res.headers.get('age'),
         cdnCacheControl: res.headers.get('cdn-cache-control'),
       };
@@ -207,7 +207,7 @@ export function IsrHeadersInspector() {
                   <th className="py-1.5 pr-3">#</th>
                   <th className="py-1.5 pr-3">UTC</th>
                   <th className="py-1.5 pr-3">Snapshot</th>
-                  <th className="py-1.5 pr-3">X-ESA-Cache</th>
+                  <th className="py-1.5 pr-3">Cache (L1 / L2)</th>
                   <th className="py-1.5 pr-3">Age</th>
                   <th className="py-1.5 pr-3">CDN-Cache-Control</th>
                   <th className="py-1.5 text-right">RTT</th>
