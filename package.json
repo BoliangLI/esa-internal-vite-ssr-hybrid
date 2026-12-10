@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@alicloud-esa/functions": "^0.1.0",
+    "@alicloud-esa/functions": "^0.1.1-beta.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
