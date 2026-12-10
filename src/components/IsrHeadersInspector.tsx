@@ -73,11 +73,34 @@ export function IsrHeadersInspector() {
           Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         },
       });
+      const sampledAt = performance.now();
       const html = await res.text();
       const latencyMs = Math.round(performance.now() - start);
       const headers = collectCacheHeaders(res.headers);
       const generationId = html.match(/data-isr-generation-id="([^"]+)"/)?.[1] ?? null;
       const generatedAt = html.match(/data-isr-generated-at="([^"]+)"/)?.[1] ?? null;
+      const rawAge = res.headers.get('age');
+      const parsedAge =
+        rawAge !== null && /^\d+$/.test(rawAge.trim())
+          ? Number.parseInt(rawAge.trim(), 10)
+          : null;
+      const cacheStatus =
+        [res.headers.get('x-site-cache-status'), res.headers.get('x-esa-cache')]
+          .filter(Boolean)
+          .join(' / ') || null;
+
+      const probeResult = {
+        path: window.location.pathname,
+        age: parsedAge,
+        sampledAt,
+        generationId,
+        generatedAt,
+        cacheStatus,
+      };
+      (
+        window as Window & { __esaLastIsrProbeResult?: typeof probeResult }
+      ).__esaLastIsrProbeResult = probeResult;
+      window.dispatchEvent(new CustomEvent('esa-isr-probe-result', { detail: probeResult }));
 
       seqRef.current += 1;
       const record: ProbeRecord = {
@@ -88,8 +111,8 @@ export function IsrHeadersInspector() {
         generationId,
         generatedAt,
         headers,
-        esaCache: [res.headers.get('x-site-cache-status'), res.headers.get('x-esa-cache')].filter(Boolean).join(' / ') || null,
-        age: res.headers.get('age'),
+        esaCache: cacheStatus,
+        age: rawAge,
         cdnCacheControl: res.headers.get('cdn-cache-control'),
       };
 
