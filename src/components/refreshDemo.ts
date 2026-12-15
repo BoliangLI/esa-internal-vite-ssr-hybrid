@@ -19,18 +19,45 @@ export function mountRefresh(root: HTMLElement) {
   const currentId = root.querySelector('[data-current-id]')!;
   const currentAge = root.querySelector('[data-age]')!;
 
-  let checkNumber = 0;
-  async function checkPage() {
-    const number = ++checkNumber;
-    const snapshot = await readSnapshot(signal);
-    if (number === checkNumber && !signal.aborted) {
+  // Public demo value only. Never embed a deployment secret here.
+  token.defaultValue = 'local-purge-token';
+
+  async function checkPage(requestSignal = signal) {
+    const snapshot = await readSnapshot(requestSignal);
+    if (!requestSignal.aborted) {
       currentId.textContent = snapshot.id;
       currentAge.textContent = snapshot.age;
     }
     return snapshot.id;
   }
 
-  void checkPage().catch(() => { /* Keep the server-rendered ID and unknown Age. */ });
+  // A manual refresh owns the snapshot until its verification loop finishes.
+  let refreshing = false;
+  let idleRequest: AbortController | undefined;
+  async function poll() {
+    if (document.hidden || refreshing || idleRequest || signal.aborted) return;
+    const request = new AbortController();
+    idleRequest = request;
+    try {
+      await checkPage(request.signal);
+    } catch {
+      // Keep the last snapshot and retry on the next tick.
+    } finally {
+      if (idleRequest === request) idleRequest = undefined;
+    }
+  }
+
+  function cancelPoll() {
+    idleRequest?.abort();
+    idleRequest = undefined;
+  }
+
+  const timer = window.setInterval(poll, 2000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancelPoll();
+    else void poll();
+  }, { signal });
+  void poll();
 
   async function refresh(card: HTMLElement, mode: 'path' | 'tag') {
     const method = card.dataset.method;
@@ -43,6 +70,8 @@ export function mountRefresh(root: HTMLElement) {
       token.focus();
       return;
     }
+    refreshing = true;
+    cancelPoll();
     token.disabled = true;
     buttons.forEach(button => { button.disabled = true; });
     let submitted = false;
@@ -76,12 +105,13 @@ export function mountRefresh(root: HTMLElement) {
           return;
         }
       }
-      status.textContent = text('Submitted. ID unchanged so far. Reload to check again.', '已提交，生成 ID 暂未变化，请稍后重新加载。');
+      status.textContent = text('Submitted. ID unchanged during verification.', '已提交，复查期间生成 ID 未变化。');
     } catch {
       if (!signal.aborted) status.textContent = submitted
         ? text('Submitted, but verification failed.', '已提交，但复查页面失败。')
         : text('Request failed. Check the network.', '请求失败，请检查网络。');
     } finally {
+      refreshing = false;
       token.disabled = false;
       buttons.forEach(button => { button.disabled = false; });
     }
@@ -92,7 +122,11 @@ export function mountRefresh(root: HTMLElement) {
       button.addEventListener('click', () => refresh(card, button.value === 'path' ? 'path' : 'tag'), { signal });
     });
   });
-  return () => controller.abort();
+  return () => {
+    window.clearInterval(timer);
+    cancelPoll();
+    controller.abort();
+  };
 }
 
 export const SDK = `import { revalidateByPath, revalidateByTag } from '@alicloud-esa/functions';
