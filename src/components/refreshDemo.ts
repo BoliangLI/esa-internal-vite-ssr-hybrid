@@ -1,0 +1,110 @@
+// Always read the same public URL. A cache-busting query would test a different entry.
+async function readSnapshot(signal: AbortSignal) {
+  const response = await fetch('/revalidate', { credentials: 'omit', cache: 'no-store', signal });
+  const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+  const page = doc.querySelector<HTMLElement>('[data-isr-generation-id]');
+  if (!response.ok || !page?.dataset.isrGenerationId || !page.dataset.isrGeneratedAt) {
+    throw new Error('Cannot read the cached page');
+  }
+  return { id: page.dataset.isrGenerationId, time: page.dataset.isrGeneratedAt };
+}
+
+export function mountRefresh(root: HTMLElement) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const method = root.querySelector('select')!;
+  const token = root.querySelector('input')!;
+  const status = root.querySelector('[role="status"]')!;
+  const buttons = root.querySelectorAll('button');
+  function show(id: string, time: string) {
+    root.querySelector('[data-current-id]')!.textContent = id;
+    root.querySelector('time')!.textContent = time;
+  }
+
+  function selectMethod() {
+    const webhook = method.value === 'webhook';
+    root.querySelector<HTMLElement>('[data-webhook]')!.hidden = !webhook;
+    root.querySelector<HTMLElement>('[data-sdk]')!.hidden = webhook;
+    if (!webhook) token.value = '';
+    status.textContent = '';
+  }
+
+  async function refresh(mode: 'path' | 'tag') {
+    const text = (en: string, zh: string) => document.documentElement.lang.startsWith('zh') ? zh : en;
+    const webhook = method.value === 'webhook';
+    if (webhook && !token.value.trim()) {
+      status.textContent = text('Enter the Webhook token.', '请输入 Webhook 令牌。');
+      token.focus();
+      return;
+    }
+    method.disabled = token.disabled = true;
+    buttons.forEach(button => { button.disabled = true; });
+    let submitted = false;
+    try {
+      status.textContent = text('Checking the current ID…', '正在读取当前生成 ID…');
+      const before = await readSnapshot(signal);
+      show(before.id, before.time);
+      const payload = mode === 'path' ? { paths: ['/revalidate'] } : { tags: ['revalidate-demo'] };
+      const headers = new Headers({ 'Content-Type': 'application/json' });
+      if (webhook) headers.set('x-revalidate-token', token.value.trim());
+      const response = await fetch(webhook ? '/__esa_revalidate' : '/api/revalidate/functions', {
+        method: 'POST', credentials: 'omit', redirect: 'error', headers, signal,
+        body: JSON.stringify(webhook ? payload : { mode }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !(webhook ? result?.revalidated : result?.ok)) {
+        status.textContent = webhook && response.status === 404
+          ? text('Configure ESA_REVALIDATE_TOKEN on the server.', '请在服务端配置 ESA_REVALIDATE_TOKEN。')
+          : webhook && response.status === 401
+            ? text('Invalid Webhook token.', 'Webhook 令牌不正确。')
+            : text('Refresh failed', '刷新失败') + ' · HTTP ' + response.status;
+        return;
+      }
+      submitted = true;
+      status.textContent = text('Submitted. Checking the page…', '已提交，正在复查页面…');
+      for (let i = 0; i < 12; i++) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        if (signal.aborted) return;
+        const after = await readSnapshot(signal);
+        if (after.id !== before.id) {
+          show(after.id, after.time);
+          status.textContent = text('Page updated', '页面已更新') + ' · ' + before.id + ' → ' + after.id;
+          return;
+        }
+      }
+      status.textContent = text('Submitted. ID unchanged so far. Reload to check again.', '已提交，生成 ID 暂未变化，请稍后重新加载。');
+    } catch {
+      if (!signal.aborted) status.textContent = submitted
+        ? text('Submitted, but verification failed.', '已提交，但复查页面失败。')
+        : text('Request failed. Check the network.', '请求失败，请检查网络。');
+    } finally {
+      method.disabled = token.disabled = false;
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  }
+
+  selectMethod();
+  method.addEventListener('change', selectMethod, { signal });
+  buttons.forEach(button => {
+    button.addEventListener('click', () => refresh(button.value === 'path' ? 'path' : 'tag'), { signal });
+  });
+  return () => controller.abort();
+}
+
+export const SDK = `import { revalidateByPath, revalidateByTag } from '@alicloud-esa/functions';
+
+// URL
+await revalidateByPath('/revalidate');
+
+// Tag
+await revalidateByTag('revalidate-demo');`;
+
+export const HOOK = `POST /__esa_revalidate
+Content-Type: application/json
+x-revalidate-token: <ESA_REVALIDATE_TOKEN>
+
+// URL
+{"paths":["/revalidate"]}
+
+// Tag
+{"tags":["revalidate-demo"]}`;

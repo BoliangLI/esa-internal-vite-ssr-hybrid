@@ -183,27 +183,14 @@ export default {
     }
 
     if (pathname === '/api/revalidate/functions' && request.method === 'POST') {
-      const body = (await request.json().catch(() => ({}))) as {
-        mode?: 'tag' | 'path';
-        tag?: string;
-        path?: string;
-      };
-      const mode = body.mode ?? 'tag';
-      const tag = (body.tag || 'revalidate-demo').trim();
-      const targetPath = (body.path || '/revalidate').trim();
-      const result =
-        mode === 'path' ? await revalidateByPath(targetPath) : await revalidateByTag(tag);
-      return Response.json(
-        {
-          ok: true,
-          method: '@alicloud-esa/functions',
-          mode,
-          target: mode === 'path' ? targetPath : tag,
-          result,
-          timestamp: new Date().toISOString(),
-        },
-        { headers: { 'Cache-Control': 'private, no-store, max-age=0' } }
-      );
+      const body = await request.json().catch(() => null);
+      if (body?.mode !== 'path' && body?.mode !== 'tag') {
+        return Response.json({ error: 'Expected path or tag' }, { status: 400 });
+      }
+      const result = body.mode === 'path'
+        ? await revalidateByPath('/revalidate')
+        : await revalidateByTag('revalidate-demo');
+      return Response.json({ ok: true, result }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
 
     const template = await getHtmlTemplate();

@@ -43,7 +43,7 @@ const en = {
     'Standard CDN-Cache-Control + Cache-Tag headers cache /isr HTML in PCG L2 for 10s + 60s SWR.',
   'overview.route.revalidate.mode': 'Revalidate',
   'overview.route.revalidate.summary':
-    '60s ISR workbench verifying @alicloud-esa/functions and POST /__esa_revalidate.',
+    'Refresh /revalidate by URL or Tag using the SDK or Webhook.',
   'overview.route.ssr.mode': 'SSR',
   'overview.route.ssr.summary':
     'Dynamic Web Fetch renderToString executes per request with live headers, query reflection, and ESA edge context.',
@@ -210,7 +210,7 @@ const zh: Record<MessageKey, string> = {
     '通过标准 CDN-Cache-Control + Cache-Tag 响应头在 PCG L2 缓存 /isr HTML（10s + 60s SWR）。',
   'overview.route.revalidate.mode': '按需刷新',
   'overview.route.revalidate.summary':
-    '60s ISR 刷新工作台，覆盖 @alicloud-esa/functions 与 POST /__esa_revalidate。',
+    '通过 SDK 或 Webhook，按 URL 或 Tag 刷新 /revalidate 页面。',
   'overview.route.ssr.mode': 'SSR',
   'overview.route.ssr.summary':
     '每次请求动态执行 renderToString，实时返回请求头、查询参数回显与 ESA EdgeContext。',
