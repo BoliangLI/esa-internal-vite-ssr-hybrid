@@ -29,21 +29,14 @@ export function parseNotesFromCookieHeader(cookieHeader: string | null | undefin
   return [];
 }
 
-export function serializeNotesCookie(
-  notes: NoteEntry[],
-  options: { maxAge?: number; secure?: boolean } = {}
-): string {
+export function noteHeaders(notes: NoteEntry[], secure: boolean): Headers {
   const value = encodeURIComponent(JSON.stringify(notes.slice(0, 8)));
-  const maxAge = options.maxAge ?? 60 * 60 * 24;
-  const parts = [
-    `${NOTES_COOKIE_NAME}=${value}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${maxAge}`,
-  ];
-  if (options.secure) {
-    parts.push('Secure');
+  const maxAge = notes.length ? 86400 : 0;
+  const headers = new Headers({ 'Cache-Control': 'no-store' });
+  for (const path of ['/actions', '/api/notes']) {
+    headers.append('Set-Cookie',
+      `${NOTES_COOKIE_NAME}=${value}; Path=${path}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`
+    );
   }
-  return parts.join('; ');
+  return headers;
 }

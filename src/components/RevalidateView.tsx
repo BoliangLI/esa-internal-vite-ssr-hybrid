@@ -49,6 +49,7 @@ export function RevalidateView({ data }: { data: RevalidatePageData }) {
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'omit',
         headers: {
           'Content-Type': 'application/json',
           ...extraHeaders,

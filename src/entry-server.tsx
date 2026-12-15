@@ -7,7 +7,7 @@ import { renderToReadableStream, renderToString } from 'react-dom/server';
 import { App, type StreamStagePromises } from './App';
 import {
   parseNotesFromCookieHeader,
-  serializeNotesCookie,
+  noteHeaders,
   type NoteEntry,
 } from './notes';
 import type { InitialAppData, StreamStageResult } from './types';
@@ -157,10 +157,7 @@ export default {
         return Response.json(
           { ok: true, notes: [] },
           {
-            headers: {
-              'Cache-Control': 'no-store',
-              'Set-Cookie': serializeNotesCookie([], { maxAge: 0, secure: isHttps }),
-            },
+            headers: noteHeaders([], isHttps),
           }
         );
       }
@@ -180,10 +177,7 @@ export default {
       return Response.json(
         { ok: true, savedId: entry.id, notes: next },
         {
-          headers: {
-            'Cache-Control': 'no-store',
-            'Set-Cookie': serializeNotesCookie(next, { secure: isHttps }),
-          },
+          headers: noteHeaders(next, isHttps),
         }
       );
     }
