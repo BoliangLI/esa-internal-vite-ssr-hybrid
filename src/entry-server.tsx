@@ -249,6 +249,24 @@ export default {
       );
     }
 
+    if (pathname === '/revalidate-shared' || pathname === '/revalidate-control') {
+      const tag = pathname === '/revalidate-shared' ? 'revalidate-demo' : 'revalidate-control';
+      const id = randomUUID().slice(0, 8);
+      return new Response(
+        `<!doctype html><html lang="en"><meta charset="utf-8"><title>Revalidation scope</title>
+        <main data-isr-generation-id="${id}"><a href="/revalidate">← Revalidate</a>
+        <h1>Cache-Tag · ${tag}</h1><p>Generation ID · <code>${id}</code></p></main></html>`,
+        {
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'CDN-Cache-Control': 'public, max-age=60, stale-while-revalidate=120',
+            'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=120',
+            'Cache-Tag': tag,
+          },
+        }
+      );
+    }
+
     if (pathname === '/revalidate') {
       const initialData: InitialAppData = {
         pathname,

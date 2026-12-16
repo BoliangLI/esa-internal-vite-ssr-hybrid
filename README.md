@@ -10,6 +10,17 @@ pauses idle polling and checks the generation ID every 1.5 seconds up to 12 time
 **Age** shows the latest response header in seconds, or `—` if absent.
 The active card shows the old and new generation IDs when they differ.
 
+Each button also samples two read-only pages before and after the request.
+Compare generation IDs within one 60-second cache window. Natural expiry can
+also change an ID. A dash or an unavailable result is not a cache hit.
+
+| Page | Cache-Tag | Refresh by URL | Refresh by Tag |
+| --- | --- | --- | --- |
+| `/revalidate` | `revalidate-demo` | changes | changes |
+| `/revalidate-shared` | `revalidate-demo` | unchanged | changes |
+| `/revalidate-control` | `revalidate-control` | unchanged | unchanged |
+
+
 - **@alicloud-esa/functions** calls `revalidateByPath('/revalidate')` or
   `revalidateByTag('revalidate-demo')` on the server. This public demo only
   accepts these two operations. Protect this endpoint before production use.
