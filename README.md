@@ -4,7 +4,9 @@
 
 The page has a 60-second TTL and one application tag, `revalidate-demo`.
 Each method has its own card with **Refresh by URL** and **Refresh by Tag**.
-While visible, the page checks the same URL without cookies on load and every
+ISR probes, page checks and refresh requests use `credentials: 'same-origin'`
+so the browser can send the site's access cookies.
+While visible, the page checks the same URL on load and every
 2 seconds. It checks immediately when you return to the tab. Manual refresh
 pauses idle polling and checks the generation ID every 1.5 seconds up to 12 times.
 **Age** shows the latest response header in seconds, or `—` if absent.

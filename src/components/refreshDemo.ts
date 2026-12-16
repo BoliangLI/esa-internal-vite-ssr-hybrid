@@ -1,6 +1,6 @@
 // Always read the same public URL. A cache-busting query would test a different entry.
 async function readSnapshot(signal: AbortSignal, path = '/revalidate') {
-  const response = await fetch(path, { credentials: 'omit', cache: 'no-store', signal });
+  const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', signal });
   const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
   const page = doc.querySelector<HTMLElement>('[data-isr-generation-id]');
   if (!response.ok || !page?.dataset.isrGenerationId) {
@@ -120,7 +120,7 @@ export function mountRefresh(root: HTMLElement) {
       const headers = new Headers({ 'Content-Type': 'application/json' });
       if (webhook) headers.set('x-revalidate-token', token.value.trim());
       const response = await fetch(webhook ? '/__esa_revalidate' : '/api/revalidate/functions', {
-        method: 'POST', credentials: 'omit', redirect: 'error', headers, signal,
+        method: 'POST', credentials: 'same-origin', redirect: 'error', headers, signal,
         body: JSON.stringify(webhook ? payload : { mode }),
       });
       const result = await response.json().catch(() => null);
