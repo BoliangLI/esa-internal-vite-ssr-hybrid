@@ -53,7 +53,7 @@ export function mountRefresh(root: HTMLElement) {
   language.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 
   function readPeers() {
-    return Promise.all(paths.map(path => readSnapshot(signal, path).then(s => s.id).catch(() => null)));
+    return Promise.all(paths.map(path => readSnapshot(signal, path).catch(() => null)));
   }
 
   // Public demo value only. Never embed a deployment secret here.
@@ -114,8 +114,9 @@ export function mountRefresh(root: HTMLElement) {
     try {
       status.textContent = text('Checking the current ID…', '正在读取当前生成 ID…');
       rows.forEach(row => { row.textContent = '…'; });
+      const started = performance.now();
       const [before, peers] = await Promise.all([checkPage(), readPeers()]);
-      rows.forEach((row, i) => { row.textContent = peers[i] ?? '—'; });
+      rows.forEach((row, i) => { row.textContent = peers[i]?.id ?? '—'; });
       const payload = mode === 'path' ? { paths: ['/revalidate'] } : { tags: ['revalidate-demo'] };
       const headers = new Headers({ 'Content-Type': 'application/json' });
       if (webhook) headers.set('x-revalidate-token', token.value.trim());
@@ -138,25 +139,44 @@ export function mountRefresh(root: HTMLElement) {
         await new Promise(resolve => setTimeout(resolve, 1500));
         if (signal.aborted) return;
         const after = await checkPage();
-        if (after !== before || i === 11) {
-          const latest = await readPeers();
-          if (signal.aborted) return;
-          rows.forEach((row, index) => {
-            const from = peers[index];
-            const to = latest[index];
-            const expected = index === 0 && mode === 'tag';
-            const match = (from !== to) === expected;
-            row.textContent = from && to
-              ? from + ' → ' + to + (match ? ' ✓' : text(' · Unexpected', ' · 与预期不符'))
-              : text('Unavailable', '读取失败');
-          });
+        if (after === before && i < 11) continue;
+
+        // A tag purge can reach the shared page after the main page. Its first
+        // stale response may also be the request that starts regeneration.
+        const latest = await readPeers();
+        if (signal.aborted) return;
+        const sharedPending = mode === 'tag' && peers[0] &&
+          (!latest[0] || latest[0].id === peers[0].id);
+        if (sharedPending && i < 11) {
+          status.textContent = text('Checking the shared page…', '正在复查同标签页…');
+          continue;
         }
-        if (after !== before) {
+
+        const elapsed = (performance.now() - started) / 1000;
+        rows.forEach((row, index) => {
+          const from = peers[index];
+          const to = latest[index];
+          if (!from || !to) {
+            row.textContent = text('Unavailable', '读取失败');
+            return;
+          }
+          const changed = from.id !== to.id;
+          const expected = index === 0 && mode === 'tag';
+          const expired = changed && parseInt(from.age, 10) + elapsed >= 60;
+          const verdict = expired
+            ? text(' · TTL elapsed', ' · 已跨过缓存有效期')
+            : changed === expected ? ' ✓' : text(' · Unexpected', ' · 与预期不符');
+          row.textContent = from.id + ' → ' + to.id + verdict;
+        });
+        if (after === before) {
+          status.textContent = text('Submitted. ID unchanged during verification.', '已提交，复查期间生成 ID 未变化。');
+        } else if (mode === 'tag' && (!peers[0] || sharedPending)) {
+          status.textContent = text('Page updated. Shared page update not confirmed.', '当前页已更新，未确认同标签页更新。');
+        } else {
           status.textContent = text('Page updated', '页面已更新') + ' · ' + before + ' → ' + after;
-          return;
         }
+        return;
       }
-      status.textContent = text('Submitted. ID unchanged during verification.', '已提交，复查期间生成 ID 未变化。');
     } catch {
       if (!signal.aborted) status.textContent = submitted
         ? text('Submitted, but verification failed.', '已提交，但复查页面失败。')
